@@ -1,0 +1,9 @@
+2026-11-26 09:40:59,000 INFO  [main] glue.GlueContext: GlueContext created. JobName=gold_fact_sales JobRunId=jr_ebc5a4f4a81d86b47ed14cfc Attempt=2
+2026-11-26 09:41:00,000 INFO  [main] glue.ProcessLauncher: Launching job. GlueVersion=4.0 WorkerType=G.2X NumberOfWorkers=10
+2026-11-26 09:41:03,000 INFO  [main] spark.SparkContext: Running Spark version 3.3.0-amzn-1
+2026-11-26 09:41:04,000 INFO  [main] job.gold_fact_sales: Business date (run_date) = 2026-11-25
+2026-11-26 09:41:10,000 INFO  [main] job.gold_fact_sales: Reading upstream Iceberg tables from glue_catalog
+2026-11-26 09:41:11,000 INFO  [main] spark.sql.adaptive: AQE enabled: spark.sql.adaptive.enabled=true
+2026-11-26 09:45:11,000 INFO  [main] org.apache.iceberg.SnapshotProducer: Committed snapshot to glue_catalog.gold.fact_sales
+2026-11-26 09:45:12,000 INFO  [main] job.metrics: records_read=12651001 records_written=12651001
+2026-11-26 09:45:13,000 INFO  [main] glue.ProcessLauncher: JobRun state: SUCCEEDED

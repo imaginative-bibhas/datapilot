@@ -1,0 +1,9 @@
+2026-12-10 03:34:25,000 INFO  [main] glue.GlueContext: GlueContext created. JobName=silver_orders JobRunId=jr_dbb780d9cdda0fbc1ca6920f Attempt=2
+2026-12-10 03:34:26,000 INFO  [main] glue.ProcessLauncher: Launching job. GlueVersion=4.0 WorkerType=G.1X NumberOfWorkers=6
+2026-12-10 03:34:29,000 INFO  [main] spark.SparkContext: Running Spark version 3.3.0-amzn-1
+2026-12-10 03:34:30,000 INFO  [main] job.silver_orders: Business date (run_date) = 2026-12-09
+2026-12-10 03:34:36,000 INFO  [main] job.silver_orders: Reading upstream Iceberg tables from glue_catalog
+2026-12-10 03:34:37,000 INFO  [main] spark.sql.adaptive: AQE enabled: spark.sql.adaptive.enabled=true
+2026-12-10 03:38:37,000 INFO  [main] org.apache.iceberg.SnapshotProducer: Committed snapshot to glue_catalog.silver.orders
+2026-12-10 03:38:38,000 INFO  [main] job.metrics: records_read=3400846 records_written=3400846
+2026-12-10 03:38:39,000 INFO  [main] glue.ProcessLauncher: JobRun state: SUCCEEDED

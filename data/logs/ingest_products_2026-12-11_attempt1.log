@@ -1,0 +1,13 @@
+2026-12-12 02:05:43,000 INFO  [main] glue.GlueContext: GlueContext created. JobName=ingest_products JobRunId=jr_0ebcb49a6800e0ab8fd28c5b Attempt=1
+2026-12-12 02:05:44,000 INFO  [main] glue.ProcessLauncher: Launching job. GlueVersion=4.0 WorkerType=G.1X NumberOfWorkers=2
+2026-12-12 02:05:47,000 INFO  [main] spark.SparkContext: Running Spark version 3.3.0-amzn-1
+2026-12-12 02:05:48,000 INFO  [main] job.ingest_products: Business date (run_date) = 2026-12-11
+2026-12-12 02:05:52,000 INFO  [main] job.ingest_products: Reading s3://shopnova-landing/vendor/products/dt=2026-12-11/
+2026-12-12 02:05:54,000 ERROR [main] glue.ProcessLauncher: Error from Python:Traceback (most recent call last):
+  File "/tmp/ingest_products.py", line 29, in <module>
+    raw = spark.read.option("header", True).csv(SOURCE_PATH)
+pyspark.sql.utils.AnalysisException: [PATH_NOT_FOUND] Path does not exist: s3://shopnova-landing/vendor/products/dt=2026-12-11.
+2026-12-12 02:05:55,000 INFO  [main] job.ingest_products: Last available partition: dt=2026-12-10 (arrived 01:12 IST). Vendor SFTP drop is expected by 01:30 IST.
+2026-12-12 02:05:56,000 ERROR [main] glue.ProcessLauncher: Job failed. ErrorClass=AnalysisException
+2026-12-12 02:05:57,000 INFO  [main] job.metrics: records_read=0 records_written=0
+2026-12-12 02:05:58,000 INFO  [main] glue.ProcessLauncher: JobRun state: FAILED

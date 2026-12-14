@@ -7,6 +7,7 @@ dependencies = [
     "litellm>=1.50",
     "python-dotenv>=1.0",
     "psycopg[binary]>=3.2",
+    "faker>=40.69.0",
 ]
 
 [build-system]

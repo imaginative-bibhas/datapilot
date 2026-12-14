@@ -1,0 +1,9 @@
+2026-12-12 08:30:43,000 INFO  [main] glue.GlueContext: GlueContext created. JobName=ingest_products JobRunId=jr_c44b0e71c6fa9db39c26f838 Attempt=2
+2026-12-12 08:30:44,000 INFO  [main] glue.ProcessLauncher: Launching job. GlueVersion=4.0 WorkerType=G.1X NumberOfWorkers=2
+2026-12-12 08:30:47,000 INFO  [main] spark.SparkContext: Running Spark version 3.3.0-amzn-1
+2026-12-12 08:30:48,000 INFO  [main] job.ingest_products: Business date (run_date) = 2026-12-11
+2026-12-12 08:30:53,000 INFO  [main] job.ingest_products: Reading s3://shopnova-landing/products/dt=2026-12-11/ (4 files)
+2026-12-12 08:30:56,000 INFO  [main] job.ingest_products: Source schema matches registered contract
+2026-12-12 08:34:56,000 INFO  [main] org.apache.iceberg.SnapshotProducer: Committed snapshot to glue_catalog.bronze.products
+2026-12-12 08:34:57,000 INFO  [main] job.metrics: records_read=14108 records_written=14108
+2026-12-12 08:34:58,000 INFO  [main] glue.ProcessLauncher: JobRun state: SUCCEEDED

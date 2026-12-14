@@ -1,0 +1,14 @@
+2026-12-10 03:20:25,000 INFO  [main] glue.GlueContext: GlueContext created. JobName=silver_orders JobRunId=jr_8055ef998edced23502d8b1e Attempt=1
+2026-12-10 03:20:26,000 INFO  [main] glue.ProcessLauncher: Launching job. GlueVersion=4.0 WorkerType=G.1X NumberOfWorkers=6
+2026-12-10 03:20:29,000 INFO  [main] spark.SparkContext: Running Spark version 3.3.0-amzn-1
+2026-12-10 03:20:30,000 INFO  [main] job.silver_orders: Business date (run_date) = 2026-12-09
+2026-12-10 03:20:38,000 INFO  [main] job.silver_orders: Merging 3 bronze order sources into glue_catalog.silver.orders (MERGE INTO)
+2026-12-10 03:23:38,000 INFO  [main] org.apache.iceberg.BaseTransaction: Table property commit.retry.num-retries=0
+2026-12-10 03:23:40,000 WARN  [main] org.apache.iceberg.BaseMetastoreTableOperations: Concurrent operation detected on silver.orders: rewrite_data_files started 03:30 IST by job iceberg_compaction_silver
+2026-12-10 03:23:41,000 ERROR [main] glue.ProcessLauncher: Error from Python:Traceback (most recent call last):
+  File "/tmp/silver_orders.py", line 133, in <module>
+    spark.sql(MERGE_SQL)
+org.apache.iceberg.exceptions.CommitFailedException: Cannot commit glue_catalog.silver.orders because base metadata location 's3://shopnova-lake/silver/orders/metadata/00412-1f9c.metadata.json' is not same as the current Glue location 's3://shopnova-lake/silver/orders/metadata/00413-8ad2.metadata.json'
+2026-12-10 03:23:42,000 ERROR [main] glue.ProcessLauncher: Job failed. ErrorClass=CommitFailedException
+2026-12-10 03:23:43,000 INFO  [main] job.metrics: records_read=3501377 records_written=0
+2026-12-10 03:23:44,000 INFO  [main] glue.ProcessLauncher: JobRun state: FAILED

@@ -1,0 +1,18 @@
+2026-11-19 02:15:48,000 INFO  [main] glue.GlueContext: GlueContext created. JobName=ingest_orders_marketplace JobRunId=jr_6396851803dadc673debbe17 Attempt=1
+2026-11-19 02:15:49,000 INFO  [main] glue.ProcessLauncher: Launching job. GlueVersion=4.0 WorkerType=G.1X NumberOfWorkers=3
+2026-11-19 02:15:52,000 INFO  [main] spark.SparkContext: Running Spark version 3.3.0-amzn-1
+2026-11-19 02:15:53,000 INFO  [main] job.ingest_orders_marketplace: Business date (run_date) = 2026-11-18
+2026-11-19 02:15:59,000 INFO  [main] job.ingest_orders_marketplace: Reading s3://shopnova-landing/marketplace/orders/dt=2026-11-18/ (3 files, 412.6 MB)
+2026-11-19 02:16:07,000 INFO  [main] job.ingest_orders_marketplace: Inferred source schema: order_id:string, customer_id:string, order_timestamp:string, channel:string, status:string, payment_method:string, seller_id:string
+2026-11-19 02:16:08,000 WARN  [main] contracts.SchemaCheck: Source schema differs from contract marketplace_orders v3: missing=[order_ts] added=[order_timestamp, seller_id]
+2026-11-19 02:16:09,000 INFO  [main] job.ingest_orders_marketplace: Applying column mapping s3://shopnova-config/mappings/marketplace_orders_v3.json
+2026-11-19 02:16:11,000 ERROR [main] glue.ProcessLauncher: Error from Python:Traceback (most recent call last):
+  File "/tmp/ingest_orders_marketplace.py", line 87, in <module>
+    df = raw.select(*CONTRACT_COLUMNS)
+  File "/opt/amazon/spark/python/lib/pyspark.zip/pyspark/sql/dataframe.py", line 2023, in select
+    jdf = self._jdf.select(self._jcols(*cols))
+pyspark.sql.utils.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column or function parameter with name `order_ts` cannot be resolved. Did you mean one of the following? [`order_timestamp`, `order_id`, `status`, `seller_id`, `channel`].
+2026-11-19 02:16:12,000 WARN  [main] job.ingest_orders_marketplace: 0 records written to glue_catalog.bronze.orders_marketplace for this run_date
+2026-11-19 02:16:13,000 ERROR [main] glue.ProcessLauncher: Job failed. ErrorClass=AnalysisException
+2026-11-19 02:16:14,000 INFO  [main] job.metrics: records_read=712794 records_written=0
+2026-11-19 02:16:15,000 INFO  [main] glue.ProcessLauncher: JobRun state: FAILED

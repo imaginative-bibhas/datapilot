@@ -1,0 +1,21 @@
+2026-12-14 04:30:40,000 INFO  [main] glue.GlueContext: GlueContext created. JobName=gold_fact_sales JobRunId=jr_9172956e710d18f9800a63e6 Attempt=1
+2026-12-14 04:30:41,000 INFO  [main] glue.ProcessLauncher: Launching job. GlueVersion=4.0 WorkerType=G.1X NumberOfWorkers=5
+2026-12-14 04:30:44,000 INFO  [main] spark.SparkContext: Running Spark version 3.3.0-amzn-1
+2026-12-14 04:30:45,000 INFO  [main] job.gold_fact_sales: Business date (run_date) = 2026-12-13
+2026-12-14 04:30:51,000 INFO  [main] job.gold_fact_sales: Reading glue_catalog.silver.orders, silver.order_items, silver.customers, silver.products
+2026-12-14 04:30:52,000 INFO  [main] spark.sql.adaptive: AQE enabled: spark.sql.adaptive.enabled=false
+2026-12-14 04:30:55,000 INFO  [main] spark.sql.execution: Join strategy: SortMergeJoin on order_items.order_id = orders.order_id, orders.customer_id = customers.customer_id
+2026-12-14 04:31:15,000 INFO  [main] scheduler.DAGScheduler: Submitting 400 missing tasks from ShuffleMapStage 14
+2026-12-14 04:36:15,000 WARN  [main] scheduler.TaskSetManager: Stage 14.0 task 187 running 18.4x longer than median (shuffle read 6.8 GiB vs median 210.3 MiB) - possible data skew on key customer_id
+2026-12-14 04:37:15,000 WARN  [main] yarn.YarnAllocator: Container killed by YARN for exceeding memory limits. 10.4 GB of 10 GB physical memory used. Consider boosting spark.executor.memoryOverhead. (executor 4)
+2026-12-14 04:37:16,000 ERROR [main] scheduler.TaskSetManager: Lost task 187.0 in stage 14.0: ExecutorLostFailure (executor 4 exited caused by one of the running tasks) Reason: Container killed by YARN for exceeding memory limits
+2026-12-14 04:38:16,000 WARN  [main] yarn.YarnAllocator: Container killed by YARN for exceeding memory limits. 10.4 GB of 10 GB physical memory used. Consider boosting spark.executor.memoryOverhead. (executor 5)
+2026-12-14 04:38:17,000 ERROR [main] scheduler.TaskSetManager: Lost task 187.1 in stage 14.0: ExecutorLostFailure (executor 5 exited caused by one of the running tasks) Reason: Container killed by YARN for exceeding memory limits
+2026-12-14 04:39:17,000 WARN  [main] yarn.YarnAllocator: Container killed by YARN for exceeding memory limits. 10.4 GB of 10 GB physical memory used. Consider boosting spark.executor.memoryOverhead. (executor 6)
+2026-12-14 04:39:18,000 ERROR [main] scheduler.TaskSetManager: Lost task 187.2 in stage 14.0: ExecutorLostFailure (executor 6 exited caused by one of the running tasks) Reason: Container killed by YARN for exceeding memory limits
+2026-12-14 04:40:18,000 WARN  [main] yarn.YarnAllocator: Container killed by YARN for exceeding memory limits. 10.4 GB of 10 GB physical memory used. Consider boosting spark.executor.memoryOverhead. (executor 7)
+2026-12-14 04:40:19,000 ERROR [main] scheduler.TaskSetManager: Lost task 187.3 in stage 14.0: ExecutorLostFailure (executor 7 exited caused by one of the running tasks) Reason: Container killed by YARN for exceeding memory limits
+2026-12-14 04:40:20,000 ERROR [main] scheduler.DAGScheduler: Job aborted due to stage failure: Task 187 in stage 14.0 failed 4 times, most recent failure: ExecutorLostFailure (executor 7 exited caused by one of the running tasks)
+2026-12-14 04:40:21,000 ERROR [main] glue.ProcessLauncher: Job failed. ErrorClass=SparkException
+2026-12-14 04:40:22,000 INFO  [main] job.metrics: records_read=10057361 records_written=0
+2026-12-14 04:40:23,000 INFO  [main] glue.ProcessLauncher: JobRun state: FAILED

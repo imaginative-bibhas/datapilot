@@ -1,0 +1,15 @@
+2026-12-06 02:10:19,000 INFO  [main] glue.GlueContext: GlueContext created. JobName=ingest_orders_web JobRunId=jr_b3b39ba67cda443fc9134ab6 Attempt=1
+2026-12-06 02:10:20,000 INFO  [main] glue.ProcessLauncher: Launching job. GlueVersion=4.0 WorkerType=G.1X NumberOfWorkers=4
+2026-12-06 02:10:23,000 INFO  [main] spark.SparkContext: Running Spark version 3.3.0-amzn-1
+2026-12-06 02:10:24,000 INFO  [main] job.ingest_orders_web: Business date (run_date) = 2026-12-05
+2026-12-06 02:10:27,000 INFO  [main] aws.STS: Assumed role arn:aws:iam::123456789012:role/shopnova-glue-ingest-role
+2026-12-06 02:10:28,000 INFO  [main] aws.IAM: Attached policy shopnova-glue-ingest-policy default version v7 (updated 2026-12-04 18:22 IST)
+2026-12-06 02:10:30,000 INFO  [main] job.ingest_orders_web: Listing s3://shopnova-landing/web/orders/dt=2026-12-05/
+2026-12-06 02:10:33,000 ERROR [main] glue.ProcessLauncher: Error from Python:Traceback (most recent call last):
+  File "/tmp/ingest_orders_web.py", line 41, in <module>
+    raw = spark.read.json(SOURCE_PATH)
+py4j.protocol.Py4JJavaError: An error occurred while calling o112.json.
+: java.nio.file.AccessDeniedException: s3://shopnova-landing/web/orders/dt=2026-12-05: getFileStatus on s3://shopnova-landing/web/orders/dt=2026-12-05: com.amazonaws.services.s3.model.AmazonS3Exception: Access Denied (Service: Amazon S3; Status Code: 403; Error Code: AccessDenied; Request ID: 7K2Q9XW1B4M3RZ8T)
+2026-12-06 02:10:34,000 ERROR [main] glue.ProcessLauncher: Job failed. ErrorClass=AccessDeniedException
+2026-12-06 02:10:35,000 INFO  [main] job.metrics: records_read=0 records_written=0
+2026-12-06 02:10:36,000 INFO  [main] glue.ProcessLauncher: JobRun state: FAILED

@@ -1,0 +1,10 @@
+2026-11-20 02:15:48,000 INFO  [main] glue.GlueContext: GlueContext created. JobName=ingest_orders_marketplace JobRunId=jr_34d7f3d3dab15dd4e58e17f1 Attempt=1
+2026-11-20 02:15:49,000 INFO  [main] glue.ProcessLauncher: Launching job. GlueVersion=4.0 WorkerType=G.1X NumberOfWorkers=3
+2026-11-20 02:15:52,000 INFO  [main] spark.SparkContext: Running Spark version 3.3.0-amzn-1
+2026-11-20 02:15:53,000 INFO  [main] job.ingest_orders_marketplace: Business date (run_date) = 2026-11-19
+2026-11-20 02:15:58,000 INFO  [main] job.ingest_orders_marketplace: Reading s3://shopnova-landing/orders/marketplace/dt=2026-11-19/ (4 files)
+2026-11-20 02:16:01,000 INFO  [main] job.ingest_orders_marketplace: Source schema matches registered contract
+2026-11-20 02:16:02,000 INFO  [main] job.ingest_orders_marketplace: Using column mapping s3://shopnova-config/mappings/marketplace_orders_v4.json (order_timestamp -> order_ts)
+2026-11-20 02:20:02,000 INFO  [main] org.apache.iceberg.SnapshotProducer: Committed snapshot to glue_catalog.bronze.orders_marketplace
+2026-11-20 02:20:03,000 INFO  [main] job.metrics: records_read=941458 records_written=941458
+2026-11-20 02:20:04,000 INFO  [main] glue.ProcessLauncher: JobRun state: SUCCEEDED
