@@ -1,0 +1,25 @@
+# DataPilot local stack: a single Postgres 16 + pgvector container.
+# Holds: warehouse (bronze/silver/gold), RAG vectors (rag), agent state (ops).
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: datapilot-db
+    environment:
+      POSTGRES_USER: datapilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-datapilot_local}
+      POSTGRES_DB: datapilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U datapilot -d datapilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:

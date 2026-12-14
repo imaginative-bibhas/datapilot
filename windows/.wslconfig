@@ -1,0 +1,6 @@
+# Copy this file to C:\Users\<your-user>\.wslconfig then run:  wsl --shutdown
+# Caps Docker/WSL so an 8 GB laptop stays responsive.
+[wsl2]
+memory=3GB
+processors=2
+swap=2GB
