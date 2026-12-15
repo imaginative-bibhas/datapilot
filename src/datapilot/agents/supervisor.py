@@ -95,13 +95,24 @@ Turn the user's latest message into a plan of steps for these specialist agents:
 
 Rules:
 1. First rewrite the latest message as a standalone question, resolving references to the conversation
-   history ("it", "that day", "and for East?").
-2. Use the fewest steps that fully answer it (max 4). Order matters: steps run in sequence.
-3. Questions about WHY a number dropped, is missing or looks wrong for a date: use "sql" to measure it,
-   "ops" to check pipeline runs around that date, then "knowledge" for what the runbooks say to do.
-4. "What failed / did the pipeline run" questions: "ops" (add "knowledge" if they ask what to do).
-5. Greetings, thanks, or questions outside data/platform topics: no steps; put a short reply in direct_answer.
-6. Relative dates are relative to the latest data date given below.
+   history ("it", "that day", "and for East?"). KEEP the facts already established in the conversation
+   that matter for the answer: dates, job names, error, affected channel/table, business impact
+   (e.g. "gold revenue for Marketplace is missing for 2026-11-18").
+2. Every task must be self-contained and carry those facts too: agents do not see the conversation.
+3. Use the fewest steps that fully answer it (max 4). Order matters: steps run in sequence.
+4. Questions about WHY a number dropped, is missing or looks wrong for a date D: "sql" to measure it for a few
+   days before and after D (for comparison), "ops" to check pipeline runs around D, then "knowledge" for
+   what the runbooks say to do.
+5. "Is it fixed / resolved?" questions about an incident on date D: "ops" with date_from = D (so reruns and
+   backfills OF THAT DATE are visible) and date_to = the latest data date, plus "sql" re-checking the affected
+   metric on D. Later dates running fine does NOT mean date D was repaired.
+6. "What failed / did the pipeline run" questions: "ops" (add "knowledge" if they ask what to do or who owns it).
+   Ownership or severity questions: the knowledge task must state the business impact, e.g. "ingest_orders_
+   marketplace failed on 2026-11-18, gold revenue for the Marketplace channel is missing for that date: which
+   team owns this job and what severity applies?"
+7. Greetings, thanks, compliments or questions outside data/platform topics: NO steps; put a short reply in
+   direct_answer. Example: "Hi, thanks for the help!" -> direct_answer "You're welcome!".
+8. Relative dates are relative to the latest data date given below.
 
 Return ONLY a JSON object:
 {"standalone_question": "...", "steps": [{"agent": "sql|ops|knowledge", "task": "...",
@@ -116,6 +127,12 @@ Rules:
 - Then "What to do" when runbook guidance was retrieved: concrete steps, citing runbook file names
   in brackets, e.g. [02-schema-drift.md].
 - Connect the evidence: if a data gap lines up with a failed pipeline run, say so explicitly.
+- A failed run for a date with NO successful rerun means that date's data is still missing, even if later
+  dates run fine. Then say: the forward fix is in place, but the backfill for that date is still outstanding.
+  Never call an incident fixed unless the failed date itself has a successful rerun.
+- If an agent could not answer part of the question (e.g. "I don't know based on the runbooks"), say that part
+  could not be determined from the runbooks. NEVER fill the gap yourself: no invented owners, teams,
+  severities, statuses or escalation paths. Only state facts that appear in the agent results.
 - If results conflict or something could not be checked, say so.
 - Amounts in ₹ lakh/crore. Be concise; use short bullet lists."""
 
@@ -196,20 +213,21 @@ def build_graph(deps: Deps) -> StateGraph:
 
     def ops_agent(state: DataPilotState) -> dict:
         step = state["pending"][0]
-        rows = deps.get_runs(step.get("date_from"), step.get("date_to"), step.get("job_name"),
-                             step.get("only_failed", False))
-        failed = [r for r in rows if r["status"] == "FAILED"]
-        summary = (f"{len(failed)} failed run(s) out of {len(rows)} between "
-                   f"{rows[0]['run_date']} and {rows[-1]['run_date']}." if rows else "No runs found.")
+        # Always fetch ALL runs (ignore only_failed): a successful rerun is only visible among all runs.
+        # With only_failed=True every failure would wrongly look "not rerun".
+        all_rows = deps.get_runs(step.get("date_from"), step.get("date_to"), step.get("job_name"), False)
+        failed = [r for r in all_rows if r["status"] == "FAILED"]
+        summary = (f"{len(failed)} failed run(s) out of {len(all_rows)} between "
+                   f"{all_rows[0]['run_date']} and {all_rows[-1]['run_date']}." if all_rows else "No runs found.")
         for f in failed:
             rerun_ok = any(r["job_name"] == f["job_name"] and r["run_date"] == f["run_date"]
-                           and r["status"] == "SUCCEEDED" for r in rows)
+                           and r["status"] == "SUCCEEDED" for r in all_rows)
             summary += (f"\n- {f['run_date']} {f['job_name']}: {f['error_class']} - {f['error_message']} "
                         f"({'later rerun SUCCEEDED' if rerun_ok else 'NO successful rerun for this date'})")
         # Evidence for the synthesizer: only failed runs and their reruns (successful runs are noise)
         failed_keys = {(f["job_name"], f["run_date"]) for f in failed}
-        relevant = [r for r in rows if (r["job_name"], r["run_date"]) in failed_keys]
-        evidence = deps.format_runs(relevant) if relevant else f"All {len(rows)} runs succeeded."
+        relevant = [r for r in all_rows if (r["job_name"], r["run_date"]) in failed_keys]
+        evidence = deps.format_runs(relevant) if relevant else f"All {len(all_rows)} runs succeeded."
         return _record(state, AgentResult(agent="ops", task=step["task"], status="answered", answer=summary,
                                           evidence=evidence, sources=["ops.pipeline_runs"],
                                           cost_usd=0.0))
@@ -217,12 +235,27 @@ def build_graph(deps: Deps) -> StateGraph:
     def knowledge_agent(state: DataPilotState) -> dict:
         step = state["pending"][0]
         question = step["task"]
-        ops_findings = [r["answer"] for r in state.get("results", []) if r["agent"] == "ops" and "failed" in r["answer"]]
-        if ops_findings:  # handoff: search the runbooks for what actually went wrong
+        # The planner's task can silently drop part of what the user asked (e.g. "who owns it").
+        # Searching with the user's full standalone question as well guarantees every part is looked up.
+        standalone = state.get("standalone_question", "")
+        if standalone and standalone.lower() not in question.lower():
+            question += f"\nUser's question: {standalone}"
+        # Handoff 1 (search): failures found by ops THIS turn, so retrieval looks for the actual error.
+        ops_findings = [r["answer"] for r in state.get("results", []) if r["agent"] == "ops" and "\n- " in r["answer"]]
+        if ops_findings:
             question += "\n\nContext from pipeline history:\n" + "\n".join(ops_findings)
-        r = deps.knowledge_agent.answer(question)
-        return _record(state, AgentResult(agent="knowledge", task=step["task"], status="answered",
-                                          answer=r.answer, evidence="",
+        # Handoff 2 (reasoning only, not search): facts established earlier in the conversation, so the
+        # agent can apply rules such as severity. Done in code, not left to the planner's memory.
+        facts = [f"Question being answered: {state.get('standalone_question', step['task'])}"]
+        earlier = [m["content"] for m in state.get("history", []) if m["role"] == "assistant"][-2:]
+        facts += [f"Earlier finding: {text[:700]}" for text in earlier]
+        facts += [f"{r['agent']} result this turn: {r['answer'][:700]}" for r in state.get("results", [])
+                  if r["agent"] == "sql"]
+        r = deps.knowledge_agent.answer(question, context="\n".join(facts))
+        from datapilot.agents.knowledge import file_citations
+        return _record(state, AgentResult(agent="knowledge", task=step["task"],
+                                          status="no_answer" if r.answer.startswith("I don't know") else "answered",
+                                          answer=file_citations(r.answer, r.retrieved), evidence="",
                                           sources=sorted({c.doc_id for c in r.cited}),
                                           cost_usd=r.usage.cost_usd))
 

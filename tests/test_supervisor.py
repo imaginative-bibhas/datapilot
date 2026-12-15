@@ -30,11 +30,13 @@ class FakeLLM:
 
 class FakeKnowledge:
     def __init__(self):
-        self.questions = []
+        self.questions, self.contexts = [], []
 
-    def answer(self, q):
+    def answer(self, q, context=""):
         self.questions.append(q)
-        return SimpleNamespace(answer="Backfill the date [1].", cited=[SimpleNamespace(doc_id="02-schema-drift.md")],
+        self.contexts.append(context)
+        doc = SimpleNamespace(doc_id="02-schema-drift.md")
+        return SimpleNamespace(answer="Backfill the date [1].", cited=[doc], retrieved=[doc],
                                usage=Usage(cost_usd=0.0005))
 
 
@@ -48,10 +50,11 @@ RUNS = [{"run_date": "2026-11-18", "job_name": "ingest_orders_marketplace", "sta
          "error_class": "AnalysisException", "error_message": "order_ts cannot be resolved"}]
 
 
-def make(plans):
+def make(plans, runs=None):
     llm, knowledge = FakeLLM(plans), FakeKnowledge()
+    runs = RUNS if runs is None else runs
     deps = Deps(llm=llm, model="fake", sql_agent=FakeSql(), knowledge_agent=knowledge,
-                get_runs=lambda *a: RUNS, format_runs=lambda rows: "runs table",
+                get_runs=lambda *a: [r for r in runs if not a[3] or r["status"] == "FAILED"], format_runs=lambda rows: "runs table",
                 context=lambda: "Latest data date: 2026-12-13.")
     from langgraph.checkpoint.memory import InMemorySaver
     return DataPilot(InMemorySaver(), deps=deps), llm, knowledge
@@ -74,7 +77,7 @@ def test_multi_agent_plan_runs_in_order_and_hands_off_context():
 def test_single_agent_answer_skips_synthesis_call():
     pilot, llm, _ = make([plan(("knowledge", "gold SLA"))])
     state = pilot.ask("What is the gold SLA?", "t2")
-    assert state["final_answer"].startswith("Backfill the date [1].") and not llm.synth_inputs
+    assert state["final_answer"].startswith("Backfill the date [02-schema-drift.md].") and not llm.synth_inputs
 
 
 def test_direct_answer_for_small_talk():
@@ -107,3 +110,35 @@ def test_router_rejects_unknown_agents():
 def test_read_job_log_blocks_path_traversal(name):
     with pytest.raises((ValueError, FileNotFoundError)):
         read_job_log(name)
+
+
+def test_file_citations_replace_numbers_with_runbook_names():
+    from datapilot.agents.knowledge import file_citations
+    from datapilot.rag.retriever import RetrievedChunk
+    chunks = [RetrievedChunk("a", "02-schema-drift.md", "s", "c"), RetrievedChunk("b", "01-sla.md", "s", "c")]
+    text = file_citations("Fix mapping [1][1]. It is P1 [2]. Unknown [7].", chunks)
+    assert text == "Fix mapping [02-schema-drift.md]. It is P1 [01-sla.md]. Unknown ."
+
+
+def test_ops_sees_successful_rerun_even_when_planner_asks_only_failed():
+    runs = [dict(RUNS[0], run_date="2026-11-25", job_name="gold_fact_sales", error_class="SparkException",
+                 error_message="ExecutorLostFailure"),
+            {"run_date": "2026-11-25", "job_name": "gold_fact_sales", "status": "SUCCEEDED",
+             "error_class": None, "error_message": None}]
+    step = {"agent": "ops", "task": "failures on 25 Nov", "date_from": "2026-11-25", "date_to": "2026-11-25",
+            "only_failed": True}
+    pilot, _, _ = make([{"standalone_question": "q", "steps": [step], "direct_answer": None}], runs=runs)
+    state = pilot.ask("Did gold_fact_sales fail on 25 Nov?", "t-rerun")
+    assert "later rerun SUCCEEDED" in state["results"][0]["answer"]
+
+
+def test_knowledge_gets_established_facts_from_earlier_turns():
+    pilot, _, knowledge = make([plan(("sql", "revenue 18 Nov")),
+                                plan(("knowledge", "who owns it and severity"), q="Who owns the 18 Nov issue?")])
+    pilot.ask("Why was Marketplace revenue zero on 18 Nov?", "t-facts")
+    pilot.ask("Who owns that, and what severity is it?", "t-facts")
+    context = knowledge.contexts[-1]
+    assert "Earlier finding: SQL says: revenue 18 Nov" in context
+    assert "Question being answered: Who owns the 18 Nov issue?" in context
+    # the search uses the task + the user's full question, but NOT the long conversation facts
+    assert knowledge.questions[-1] == "who owns it and severity\nUser's question: Who owns the 18 Nov issue?"

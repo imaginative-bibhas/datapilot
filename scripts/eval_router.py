@@ -1,7 +1,10 @@
 """Phase 4: routing accuracy of the supervisor's planner (evals/router_golden.json).
 
 Only the router node runs (one cheap LLM call per question); specialist agents are NOT called.
-PASS = the plan uses exactly the expected set of agents (order and repeats ignored).
+PASS = the plan uses all expected agents, plus only agents listed in optional_agents (order and
+repeats ignored) and, for
+cases with "ops_must_cover", an ops step whose date range includes that date (the "is it fixed?" trap:
+checking only later dates hides that the failed date was never re-run).
 
 Run:  uv run python scripts/eval_router.py
 """
@@ -32,7 +35,15 @@ def main() -> None:
         usage = usage + u
         plan = parse_plan(text, case["question"])
         got = sorted({s.agent for s in plan.steps})
-        ok = got == sorted(case["expected_agents"])
+        required, optional = set(case["expected_agents"]), set(case.get("optional_agents", []))
+        ok = required <= set(got) <= required | optional
+        must_cover = case.get("ops_must_cover")
+        if ok and must_cover:
+            ok = any(s.agent == "ops" and (s.date_from or "9999") <= must_cover <= (s.date_to or "0000")
+                     for s in plan.steps)
+            if not ok:
+                print(f"      ops date range does not include {must_cover}: "
+                      f"{[(s.date_from, s.date_to) for s in plan.steps if s.agent == 'ops']}")
         passed += ok
         print(f"{case['id']} {'PASS' if ok else 'FAIL'}  got={got or ['direct']}  {case['question'][:70]}")
         if not ok:

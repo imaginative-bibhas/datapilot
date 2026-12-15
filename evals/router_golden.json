@@ -8,5 +8,8 @@
   {"id": "r07", "question": "Top 3 categories by margin in 2026", "expected_agents": ["sql"]},
   {"id": "r08", "question": "Hi, thanks for the help!", "expected_agents": []},
   {"id": "r09", "question": "Did any ingest job fail on 5 December 2026, and who owns fixing it?", "expected_agents": ["ops", "knowledge"]},
-  {"id": "r10", "question": "Write me a poem about the monsoon.", "expected_agents": []}
+  {"id": "r10", "question": "Write me a poem about the monsoon.", "expected_agents": []},
+  {"id": "r11", "question": "Has the 18 November 2026 Marketplace ingest failure been fixed?", "expected_agents": ["ops", "sql"], "ops_must_cover": "2026-11-18", "optional_agents": ["knowledge"]},
+  {"id": "r12", "question": "Is the gold_fact_sales out-of-memory problem from 13 December 2026 resolved?", "expected_agents": ["ops", "sql"], "ops_must_cover": "2026-12-13", "optional_agents": ["knowledge"]},
+  {"id": "r13", "question": "Thanks a lot, this was really useful!", "expected_agents": []}
 ]

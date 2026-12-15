@@ -108,8 +108,9 @@ def search_runbooks(query: str, k: int = 5) -> str:
 @server.tool(annotations=READ_ONLY)
 def ask_runbooks(question: str) -> str:
     """Ask the DataPilot Knowledge agent; returns a grounded answer with runbook citations."""
+    from datapilot.agents.knowledge import file_citations
     r = _knowledge_agent().answer(question)
-    return r.answer + ("\n\nSources: " + ", ".join(sorted({c.doc_id for c in r.cited})) if r.cited else "")
+    return file_citations(r.answer, r.retrieved) + ("\n\nSources: " + ", ".join(sorted({c.doc_id for c in r.cited})) if r.cited else "")
 
 
 @server.tool(annotations=READ_ONLY)
