@@ -1,0 +1,12 @@
+[
+  {"id": "r01", "question": "What was total revenue in October 2026?", "expected_agents": ["sql"]},
+  {"id": "r02", "question": "What is the SLA for the gold layer?", "expected_agents": ["knowledge"]},
+  {"id": "r03", "question": "Which pipeline jobs failed between 1 and 13 December 2026?", "expected_agents": ["ops"]},
+  {"id": "r04", "question": "Why was Marketplace revenue zero on 18 November 2026?", "expected_agents": ["sql", "ops", "knowledge"]},
+  {"id": "r05", "question": "gold_fact_sales failed on 13 Dec 2026. What happened and what should I do?", "expected_agents": ["ops", "knowledge"]},
+  {"id": "r06", "question": "How is average order value defined?", "expected_agents": ["knowledge"]},
+  {"id": "r07", "question": "Top 3 categories by margin in 2026", "expected_agents": ["sql"]},
+  {"id": "r08", "question": "Hi, thanks for the help!", "expected_agents": []},
+  {"id": "r09", "question": "Did any ingest job fail on 5 December 2026, and who owns fixing it?", "expected_agents": ["ops", "knowledge"]},
+  {"id": "r10", "question": "Write me a poem about the monsoon.", "expected_agents": []}
+]

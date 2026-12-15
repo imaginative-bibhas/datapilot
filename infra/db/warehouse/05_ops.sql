@@ -20,5 +20,9 @@ CREATE TABLE ops.pipeline_runs (
 );
 CREATE INDEX ix_pipeline_runs_date ON ops.pipeline_runs (run_date, job_name);
 
+-- Phase 4: read access for the Ops tools (fixed, parameterised queries only)
+GRANT USAGE ON SCHEMA ops TO agent_reader;
+GRANT SELECT ON ops.pipeline_runs TO agent_reader;
+
 COMMENT ON TABLE ops.pipeline_runs IS
 'AWS Glue job run history for the ShopNova data platform. One row per attempt. Times are IST.';

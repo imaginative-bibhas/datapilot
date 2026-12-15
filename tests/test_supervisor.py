@@ -1,0 +1,109 @@
+"""Supervisor graph tests with fake LLM/agents and in-memory checkpoints (no DB, no API key).
+
+Run:  uv run pytest -q
+"""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from datapilot.agents.supervisor import DataPilot, Deps, parse_plan
+from datapilot.llm import Usage
+from datapilot.tools.ops import read_job_log
+
+ROUTER_PREFIX = "You are the planner"
+
+
+class FakeLLM:
+    """Router calls get the next scripted plan; synthesizer calls get a fixed text."""
+
+    def __init__(self, plans):
+        self.plans, self.router_inputs, self.synth_inputs = list(plans), [], []
+
+    def __call__(self, messages, model=None):
+        if messages[0]["content"].startswith(ROUTER_PREFIX):
+            self.router_inputs.append(messages[1]["content"])
+            return json.dumps(self.plans.pop(0)), Usage(cost_usd=0.001)
+        self.synth_inputs.append(messages[1]["content"])
+        return "SYNTHESIZED", Usage(cost_usd=0.002)
+
+
+class FakeKnowledge:
+    def __init__(self):
+        self.questions = []
+
+    def answer(self, q):
+        self.questions.append(q)
+        return SimpleNamespace(answer="Backfill the date [1].", cited=[SimpleNamespace(doc_id="02-schema-drift.md")],
+                               usage=Usage(cost_usd=0.0005))
+
+
+class FakeSql:
+    def answer(self, q):
+        return SimpleNamespace(status="answered", answer=f"SQL says: {q}", sql="SELECT 1", result=None,
+                               usage=Usage(cost_usd=0.0003))
+
+
+RUNS = [{"run_date": "2026-11-18", "job_name": "ingest_orders_marketplace", "status": "FAILED",
+         "error_class": "AnalysisException", "error_message": "order_ts cannot be resolved"}]
+
+
+def make(plans):
+    llm, knowledge = FakeLLM(plans), FakeKnowledge()
+    deps = Deps(llm=llm, model="fake", sql_agent=FakeSql(), knowledge_agent=knowledge,
+                get_runs=lambda *a: RUNS, format_runs=lambda rows: "runs table",
+                context=lambda: "Latest data date: 2026-12-13.")
+    from langgraph.checkpoint.memory import InMemorySaver
+    return DataPilot(InMemorySaver(), deps=deps), llm, knowledge
+
+
+def plan(*steps, q="q", direct=None):
+    return {"standalone_question": q, "steps": [{"agent": a, "task": t} for a, t in steps], "direct_answer": direct}
+
+
+def test_multi_agent_plan_runs_in_order_and_hands_off_context():
+    pilot, llm, knowledge = make([plan(("sql", "revenue 18 Nov"), ("ops", "runs 18 Nov"), ("knowledge", "what to do"))])
+    state = pilot.ask("Why was Marketplace revenue zero on 18 Nov?", "t1")
+    assert [r["agent"] for r in state["results"]] == ["sql", "ops", "knowledge"]
+    assert "order_ts cannot be resolved" in knowledge.questions[0]          # ops -> knowledge handoff
+    assert state["final_answer"] == "SYNTHESIZED"
+    assert "02-schema-drift.md" in llm.synth_inputs[0]
+    assert state["cost_usd"] == pytest.approx(0.001 + 0.0003 + 0.0005 + 0.002)
+
+
+def test_single_agent_answer_skips_synthesis_call():
+    pilot, llm, _ = make([plan(("knowledge", "gold SLA"))])
+    state = pilot.ask("What is the gold SLA?", "t2")
+    assert state["final_answer"].startswith("Backfill the date [1].") and not llm.synth_inputs
+
+
+def test_direct_answer_for_small_talk():
+    pilot, _llm, _ = make([plan(direct="Happy to help!")])
+    state = pilot.ask("thanks!", "t3")
+    assert state["final_answer"] == "Happy to help!" and state["results"] == []
+
+
+def test_memory_is_per_thread_and_survives_turns():
+    pilot, llm, _ = make([plan(("sql", "revenue 2026")), plan(("sql", "revenue 2026 East")), plan(("sql", "x"))])
+    pilot.ask("Revenue in 2026?", "alpha")
+    pilot.ask("And for East?", "alpha")
+    pilot.ask("Something else", "beta")
+    assert "Revenue in 2026?" in llm.router_inputs[1]       # alpha's 2nd turn sees its 1st turn
+    assert "Revenue in 2026?" not in llm.router_inputs[2]   # beta sees nothing from alpha
+    assert len(pilot.history("alpha")) == 4 and len(pilot.history("beta")) == 2
+
+
+def test_bad_router_json_falls_back_to_knowledge():
+    p = parse_plan("sorry, not json", "What is the SLA?")
+    assert [s.agent for s in p.steps] == ["knowledge"] and p.steps[0].task == "What is the SLA?"
+
+
+def test_router_rejects_unknown_agents():
+    p = parse_plan('{"standalone_question": "q", "steps": [{"agent": "shell", "task": "rm -rf /"}]}', "q")
+    assert [s.agent for s in p.steps] == ["knowledge"]
+
+
+@pytest.mark.parametrize("name", ["../../.env", "..\\..\\.env", "/etc/passwd", "notes.txt"])
+def test_read_job_log_blocks_path_traversal(name):
+    with pytest.raises((ValueError, FileNotFoundError)):
+        read_job_log(name)
