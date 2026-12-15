@@ -90,3 +90,11 @@ def test_agent_passes_on_refusal():
     llm = ScriptedLLM(["REFUSE: email addresses are not available in the gold schema"])
     r = make_agent(llm, lambda sql: None).answer("emails of top customers")
     assert r.status == "refused" and "email" in r.answer
+
+
+def test_money_is_formatted_by_code_not_llm():
+    from datapilot.sql.executor import QueryResult, format_inr, to_markdown
+    assert [format_inr(v) for v in (45473.15, 206350, 234330830.05, -150000)] == [
+        "₹45,473", "₹2.06 lakh", "₹23.43 crore", "-₹1.50 lakh"]
+    md = to_markdown(QueryResult(["order_date", "orders", "net_revenue"], [("2026-11-19", 31, 206350.0)]))
+    assert "206,350.00 (₹2.06 lakh)" in md and "| 31 |" in md      # order counts are not money

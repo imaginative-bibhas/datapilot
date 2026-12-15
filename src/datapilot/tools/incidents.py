@@ -94,6 +94,18 @@ def job_owners() -> dict[str, str]:
     return owners
 
 
+@lru_cache(maxsize=1)
+def known_teams() -> list[str]:
+    """Team names from the escalation table in 09-oncall-and-escalation.md (plus job owners)."""
+    text = (settings.runbooks_dir / "09-oncall-and-escalation.md").read_text(encoding="utf-8")
+    teams = set(job_owners().values())
+    for line in runbook_section("09-oncall-and-escalation.md", "Escalation path").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 3 and cells[1] not in ("Team", "") and not set(cells[1]) <= {"-"}:
+            teams.update(part.strip() for part in cells[1].split("→"))
+    return sorted(t for t in teams if t) if text else []
+
+
 def runbook_section(file_name: str, heading: str) -> str:
     """Return one '## heading' section of a runbook (used to give the drafter the exact ticket template)."""
     text = (settings.runbooks_dir / file_name).read_text(encoding="utf-8")

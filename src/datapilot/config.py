@@ -27,6 +27,10 @@ class Settings:
     # answers "I don't know" without calling the LLM. Tune it with scripts/ask.py --debug.
     rag_min_similarity: float = float(os.getenv("RAG_MIN_SIMILARITY", "0.25"))
     runbooks_dir: Path = ROOT / "data" / "runbooks"
+    # Phase 6: API + UI
+    app_secret_key: str = os.getenv("APP_SECRET_KEY", "")      # signs login tokens (JWT)
+    token_ttl_minutes: int = int(os.getenv("TOKEN_TTL_MINUTES", "480"))
+    api_url: str = os.getenv("DATAPILOT_API_URL", "http://localhost:8080")
 
 
 settings = Settings()

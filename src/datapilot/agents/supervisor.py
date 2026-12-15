@@ -140,7 +140,8 @@ Rules:
   could not be determined from the runbooks. NEVER fill the gap yourself: no invented owners, teams,
   severities, statuses or escalation paths. Only state facts that appear in the agent results.
 - If results conflict or something could not be checked, say so.
-- Amounts in ₹ lakh/crore. Be concise; use short bullet lists."""
+- Money values appear pre-formatted in brackets, e.g. "(₹2.06 lakh)": copy them exactly, never convert units
+  yourself. Be concise; use short bullet lists."""
 
 
 def parse_plan(text: str, question: str) -> RoutePlan:

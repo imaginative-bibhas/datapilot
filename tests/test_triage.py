@@ -200,3 +200,17 @@ def test_verify_and_edit_helpers():
     assert verified == ["JobRun state: FAILED"] and rejected == 1
     _, ignored = apply_review_edits({"title": "[P1] x", "severity": "P1"}, {"severity": "P9"})
     assert ignored == ["severity"]
+
+
+@pytest.mark.parametrize("suggested, team, has_note", [
+    ("source team", None, True),                       # invented -> removed, with a visible note
+    ("Vendor Management team", "Vendor Management", False),
+    ("Data Platform Lead", "Data Platform Lead", False),
+    (None, None, False), ("null", None, False),
+])
+def test_escalation_team_must_exist_in_runbooks(suggested, team, has_note):
+    from datapilot.agents.ops_triage import validate_team
+    teams = ["Analytics Engineering", "Cloud Platform", "Data Ingestion", "Data Platform", "Data Platform Lead",
+             "Vendor Management"]
+    got, note = validate_team(suggested, teams)
+    assert got == team and bool(note) == has_note

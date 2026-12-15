@@ -58,22 +58,44 @@ def run_readonly(sql: str, max_rows: int = MAX_ROWS, timeout_ms: int = TIMEOUT_M
     return QueryResult(columns, rows, len(fetched) > max_rows, time.perf_counter() - started)
 
 
+MONEY_WORDS = ("revenue", "amount", "margin", "aov", "cost", "sales", "price", "discount", "value", "inr")
+
+
+def format_inr(value: float) -> str:
+    """Rupees in the units the business uses. Done in CODE: LLMs make unit-conversion mistakes
+    (we saw "₹2.06 crore" for a value of about ₹2 lakh)."""
+    sign, v = ("-" if value < 0 else ""), abs(value)
+    if v >= 1e7:
+        return f"{sign}₹{v / 1e7:.2f} crore"
+    if v >= 1e5:
+        return f"{sign}₹{v / 1e5:.2f} lakh"
+    return f"{sign}₹{v:,.0f}"
+
+
+def is_money_column(name: str) -> bool:
+    return any(word in name.lower() for word in MONEY_WORDS)
+
+
 def to_markdown(result: QueryResult, limit: int = 50) -> str:
-    """Render rows as a markdown table for prompts and the console."""
+    """Render rows as a markdown table for prompts and the console.
+    Money columns get a ready-made rupee value in brackets, e.g. 206,350.00 (₹2.06 lakh)."""
     if not result.columns:
         return "(no columns)"
     if not result.rows:
         return "(0 rows)"
+    money = [is_money_column(c) for c in result.columns]
 
-    def fmt(v):
+    def fmt(v, is_money):
         if v is None:
             return "NULL"
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and is_money:
+            return f"{v:,.2f} ({format_inr(float(v))})"
         if isinstance(v, float):
             return f"{v:,.2f}"
         return str(v)
 
     lines = ["| " + " | ".join(result.columns) + " |", "|" + "---|" * len(result.columns)]
-    lines += ["| " + " | ".join(fmt(v) for v in row) + " |" for row in result.rows[:limit]]
+    lines += ["| " + " | ".join(fmt(v, m) for v, m in zip(row, money)) + " |" for row in result.rows[:limit]]
     if len(result.rows) > limit or result.truncated:
         lines.append(f"... ({len(result.rows)}{'+' if result.truncated else ''} rows total, first {limit} shown)")
     return "\n".join(lines)

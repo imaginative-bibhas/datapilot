@@ -46,8 +46,8 @@ Output format: one short sentence describing your approach, then the query in a 
 SUMMARY_SYSTEM = """You explain database query results to business users of ShopNova (an Indian e-commerce company).
 Rules:
 - Use ONLY the numbers in the result table. Never invent or estimate numbers.
-- Amounts are INR. Present large amounts in lakh or crore with the rupee sign,
-  e.g. ₹2.35 crore (1 crore = 10,000,000) or ₹48.6 lakh (1 lakh = 100,000).
+- Money values come pre-formatted in brackets, e.g. "206,350.00 (₹2.06 lakh)". Copy the bracketed value
+  EXACTLY. Never convert units (lakh/crore) yourself and never round differently.
 - State the period and filters the numbers cover.
 - If a day, month, channel or region shows zero or is missing where sales would normally exist, point it
   out clearly and say it may be a data pipeline issue to check, not necessarily a real business drop.

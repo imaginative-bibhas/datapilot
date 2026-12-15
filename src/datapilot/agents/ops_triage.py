@@ -86,6 +86,9 @@ Rules:
   retry if it says so.
 - Only call the failure recurring, or a fix overdue because of recurrence, if facts.recurring is true.
   Then follow any runbook rule about raising the priority of recurring failures.
+- escalate_to must be one of these exact team names, or null: Data Ingestion, Data Platform, Analytics
+  Engineering, Cloud Platform, Vendor Management. Vendor/partner file or schema issues -> Vendor Management;
+  IAM/S3/KMS -> Cloud Platform.
 - Do not invent teams, commands or thresholds that are not in the guidance or facts."""
 
 
@@ -108,6 +111,17 @@ def parse_json(text: str) -> dict:
         return json.loads(match.group(0)) if match else {}
     except json.JSONDecodeError:
         return {}
+
+
+def validate_team(name: str | None, teams: list[str]) -> tuple[str | None, str | None]:
+    """Keep an LLM-suggested team only if it is a real team from the runbooks. Returns (team, note)."""
+    if not name or str(name).strip().lower() in ("null", "none", "n/a", ""):
+        return None, None
+    for team in sorted(teams, key=len, reverse=True):   # longest first: "Data Platform Lead" before "Data Platform"
+        if team.lower() in str(name).lower():
+            return team, None
+    return None, (f"LLM suggested escalating to '{name}', which is not a team in "
+                  f"09-oncall-and-escalation.md; removed. Known teams: {', '.join(teams)}.")
 
 
 def apply_review_edits(ticket: dict, edits: dict) -> tuple[dict, list[str]]:
@@ -204,6 +218,7 @@ class TriageDeps:
     job_owners: Callable = None
     severity_rules: Callable = None
     ticket_template: Callable = None
+    known_teams: Callable = list
     file_ticket: Callable = None
     log_action: Callable = None
     extra: dict = field(default_factory=dict)
@@ -219,7 +234,7 @@ def default_triage_deps(model: str | None = None) -> TriageDeps:
         existing_ticket=incidents.existing_ticket, read_log=read_job_log, job_owners=incidents.job_owners,
         severity_rules=lambda: incidents.runbook_section("01-sla-and-severity.md", "Severity levels"),
         ticket_template=lambda: incidents.runbook_section("09-oncall-and-escalation.md", "Incident ticket template"),
-        file_ticket=incidents.file_ticket, log_action=incidents.log_action)
+        file_ticket=incidents.file_ticket, log_action=incidents.log_action, known_teams=incidents.known_teams)
 
 
 def build_triage_graph(deps: TriageDeps) -> StateGraph:
@@ -305,6 +320,7 @@ def build_triage_graph(deps: TriageDeps) -> StateGraph:
         severity = raw.get("severity") if raw.get("severity") in SEVERITIES else "P2"
         reason = (raw.get("severity_reason", "") if raw.get("severity") in SEVERITIES
                   else "LLM gave no valid severity; defaulted to P2 - please review.")
+        escalate_to, escalation_note = validate_team(raw.get("escalate_to"), deps.known_teams())
         floor = severity_floor(facts["gold_status"])
         if floor and SEVERITIES.index(severity) > SEVERITIES.index(floor[0]):  # LLM chose a lower severity
             reason = f"Raised from {severity} to {floor[0]} by {floor[1]}. LLM reason was: {reason}"
@@ -320,7 +336,8 @@ def build_triage_graph(deps: TriageDeps) -> StateGraph:
             "rerun_kind": facts["rerun_kind"],
             "immediate_fix": raw.get("immediate_fix", ""),
             "permanent_fix": raw.get("permanent_fix", ""),
-            "escalate_to": raw.get("escalate_to"),
+            "escalate_to": escalate_to,
+            "escalation_note": escalation_note,
             # fact fields (code) - never taken from the LLM
             "title": f"[{severity}] {facts['job_name']} failed for {facts['run_date']}: "
                      f"{raw.get('short_cause') or diag['category'].replace('_', ' ')}",
@@ -422,7 +439,7 @@ def format_ticket(ticket: dict) -> str:
     lines = [ticket["title"], "=" * min(len(ticket["title"]), 100)]
     order = [("Severity", "severity"), ("Why this severity", "severity_reason"), ("Job", "job_name"),
              ("Run ID", "run_id"), ("Run date", "run_date"), ("Attempt", "attempt"), ("Owner team", "owner_team"),
-             ("Escalate to", "escalate_to"), ("Symptom", "symptom"), ("Suspected root cause", "suspected_root_cause"),
+             ("Escalate to", "escalate_to"), ("Note", "escalation_note"), ("Symptom", "symptom"), ("Suspected root cause", "suspected_root_cause"),
              ("Gold status", "gold_status"), ("Business impact", "business_impact"), ("Rerun", "rerun_kind"),
              ("Immediate fix", "immediate_fix"),
              ("Permanent fix", "permanent_fix"), ("Backfill needed", "backfill_needed"),
