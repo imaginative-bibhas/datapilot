@@ -1,0 +1,21 @@
+[
+  {"id": "t01", "job_name": "gold_fact_sales", "run_date": "2026-12-13", "category": "out_of_memory",
+   "severity_any": ["P1"], "owner_team": "Analytics Engineering", "backfill_needed": true,
+   "runbook": "03-spark-out-of-memory.md", "expect_related": true},
+  {"id": "t02", "job_name": "ingest_orders_marketplace", "run_date": "2026-11-18", "category": "schema_drift",
+   "severity_any": ["P1"], "owner_team": "Data Ingestion", "backfill_needed": true,
+   "runbook": "02-schema-drift.md"},
+  {"id": "t03", "job_name": "silver_orders", "run_date": "2026-12-09", "category": "iceberg_commit_conflict",
+   "severity_any": ["P3"], "owner_team": "Data Platform", "backfill_needed": false,
+   "runbook": "06-iceberg-commit-conflict.md"},
+  {"id": "t04", "job_name": "silver_customers", "run_date": "2026-12-02", "category": "data_quality",
+   "severity_any": ["P2"], "owner_team": "Data Platform", "backfill_needed": false,
+   "runbook": "04-data-quality-failures.md"},
+  {"id": "t05", "job_name": "ingest_products", "run_date": "2026-12-11", "category": "missing_source_file",
+   "severity_any": ["P2", "P3"], "owner_team": "Data Ingestion", "backfill_needed": false,
+   "runbook": "07-missing-source-files.md"},
+  {"id": "t06", "job_name": "ingest_orders_web", "run_date": "2026-12-05", "category": "access_denied",
+   "severity_any": ["P1", "P2"], "owner_team": "Data Ingestion", "backfill_needed": false,
+   "runbook": "05-s3-access-denied.md", "escalate_contains": "Cloud Platform"},
+  {"id": "t07", "job_name": "gold_fact_sales", "run_date": "2026-12-12", "expect_no_failure": true}
+]

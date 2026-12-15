@@ -121,6 +121,23 @@ def ask_data(question: str) -> str:
     return f"{r.answer}\n\n{table}\n\nSQL used:\n{r.sql}".strip()
 
 
+@server.tool(annotations=READ_ONLY)
+def draft_incident_ticket(job_name: str, run_date: str) -> str:
+    """Investigate one failed Glue job run (log, root cause, recurrence, runbook) and DRAFT an incident
+    ticket. Nothing is filed: a human must approve it with scripts/triage.py --resume <thread>.
+    Filing is deliberately not available over MCP."""
+    from datapilot.agents.ops_triage import OpsTriage, format_ticket
+    from datapilot.memory import postgres_checkpointer
+    with postgres_checkpointer() as saver:
+        triage = OpsTriage(saver)
+        thread, state = triage.start(job_name, run_date)
+        payload = triage.pending(thread)
+    if payload is None:
+        return state.get("outcome", {}).get("message", "Nothing to triage.")
+    return (f"{format_ticket(payload['ticket'])}\n\nDRAFT ONLY - not filed. Approve with:\n"
+            f"uv run python scripts/triage.py --resume {thread}")
+
+
 def main() -> None:
     server.run("stdio")
 

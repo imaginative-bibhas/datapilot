@@ -15,6 +15,9 @@ load_dotenv(ROOT / ".env")
 class Settings:
     database_url: str = os.getenv("DATABASE_URL", "")
     agent_reader_url: str = os.getenv("AGENT_READER_URL", "")
+    # Phase 5: least-privilege role that can only INSERT tickets and audit rows
+    agent_writer_url: str = os.getenv(
+        "AGENT_WRITER_URL", "postgresql://agent_writer:agent_writer_local@localhost:5432/datapilot")
     llm_fast_model: str = os.getenv("LLM_FAST_MODEL", "openai/gpt-4o-mini")
     llm_smart_model: str = os.getenv("LLM_SMART_MODEL", "openai/gpt-4o")
     claude_model: str = os.getenv("CLAUDE_MODEL", "anthropic/claude-haiku-5-5")

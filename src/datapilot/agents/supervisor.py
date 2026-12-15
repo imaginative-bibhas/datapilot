@@ -67,7 +67,7 @@ class DataPilotState(TypedDict, total=False):
 
 # ----------------------------------------------------------------------------- router
 class PlanStep(BaseModel):
-    agent: Literal["sql", "knowledge", "ops"]
+    agent: Literal["sql", "knowledge", "ops", "triage"]
     task: str
     date_from: str | None = None
     date_to: str | None = None
@@ -92,6 +92,9 @@ Turn the user's latest message into a plan of steps for these specialist agents:
   ingest_orders_marketplace, silver_customers, silver_orders, gold_fact_sales.
 - "knowledge": the team's runbooks: platform design, SLAs, severity, how to fix failures,
   metric definitions, escalation and ticket rules. The task is a question for the runbooks.
+- "triage": investigate ONE specific failed job run in depth (reads its log, finds the root cause, checks if the
+  failure keeps recurring) and DRAFTS an incident ticket for a human to approve. Requires job_name and
+  date_from = the failed run's business date. It never files anything itself.
 
 Rules:
 1. First rewrite the latest message as a standalone question, resolving references to the conversation
@@ -113,6 +116,9 @@ Rules:
 7. Greetings, thanks, compliments or questions outside data/platform topics: NO steps; put a short reply in
    direct_answer. Example: "Hi, thanks for the help!" -> direct_answer "You're welcome!".
 8. Relative dates are relative to the latest data date given below.
+9. Asked to investigate / triage / diagnose a specific failed job run, or to raise / draft / create a ticket for it:
+   use ONE "triage" step (it already covers logs, root cause, runbook and recurrence). If the job or date is
+   unknown, first use "ops" to find failures instead.
 
 Return ONLY a JSON object:
 {"standalone_question": "...", "steps": [{"agent": "sql|ops|knowledge", "task": "...",
@@ -163,6 +169,7 @@ class Deps:
     get_runs: Callable = None         # tools.ops.get_pipeline_runs
     format_runs: Callable = None
     context: Callable[[], str] = lambda: ""
+    triage: object = None             # OpsTriage (drafts only; approval happens in scripts/triage.py)
 
 
 def default_deps(model: str | None = None) -> Deps:
@@ -259,9 +266,33 @@ def build_graph(deps: Deps) -> StateGraph:
                                           sources=sorted({c.doc_id for c in r.cited}),
                                           cost_usd=r.usage.cost_usd))
 
+    def triage_agent(state: DataPilotState) -> dict:
+        step = state["pending"][0]
+        job, run_date = step.get("job_name"), step.get("date_from")
+        if not (job and run_date and deps.triage):
+            return _record(state, AgentResult(agent="triage", task=step["task"], status="failed", sources=[],
+                                              answer="Triage needs a specific job name and failed date.",
+                                              evidence="", cost_usd=0.0))
+        from datapilot.agents.ops_triage import format_ticket, thread_for
+        previous = getattr(deps.triage, "state", lambda t: {})(thread_for(job, run_date)) or {}
+        already_done = bool(previous.get("outcome"))
+        thread, tstate = deps.triage.start(job, run_date)
+        payload = deps.triage.pending(thread)
+        if payload:
+            answer = (f"{format_ticket(payload['ticket'])}\n\nThis is a DRAFT. It has NOT been filed. "
+                      f"A human must review and approve it:\n  uv run python scripts/triage.py --resume {thread}")
+        else:
+            message = tstate.get("outcome", {}).get("message", "Triage finished.")
+            # Make it clear that nothing happened now: this chat can only draft, never file.
+            answer = (f"This incident was already triaged earlier; nothing new was done now. Result: {message}"
+                      if already_done else message)
+        return _record(state, AgentResult(agent="triage", task=step["task"], status="answered", answer=answer,
+                                          evidence="", sources=tstate.get("guidance", {}).get("sources", []),
+                                          cost_usd=tstate.get("cost_usd", 0.0)))
+
     def synthesize(state: DataPilotState) -> dict:
         results = state.get("results", [])
-        if len(results) == 1 and results[0]["agent"] in ("sql", "knowledge"):  # nothing to merge
+        if len(results) == 1 and results[0]["agent"] in ("sql", "knowledge", "triage"):  # nothing to merge
             only = results[0]
             sources = f"\n\nSources: {', '.join(only['sources'])}" if only.get("sources") else ""
             return {"final_answer": only["answer"] + sources}
@@ -284,11 +315,12 @@ def build_graph(deps: Deps) -> StateGraph:
 
     graph = StateGraph(DataPilotState)
     for name, fn in [("router", router), ("sql_agent", sql_agent), ("ops_agent", ops_agent),
-                     ("knowledge_agent", knowledge_agent), ("synthesize", synthesize), ("finish", finish)]:
+                     ("knowledge_agent", knowledge_agent), ("triage_agent", triage_agent),
+                     ("synthesize", synthesize), ("finish", finish)]:
         graph.add_node(name, fn)
     graph.add_edge(START, "router")
-    targets = ["sql_agent", "ops_agent", "knowledge_agent", "synthesize", "finish"]
-    for source in ("router", "sql_agent", "ops_agent", "knowledge_agent"):
+    targets = ["sql_agent", "ops_agent", "knowledge_agent", "triage_agent", "synthesize", "finish"]
+    for source in ("router", "sql_agent", "ops_agent", "knowledge_agent", "triage_agent"):
         graph.add_conditional_edges(source, next_node, targets)
     graph.add_edge("synthesize", "finish")
     graph.add_edge("finish", END)
@@ -299,7 +331,11 @@ class DataPilot:
     """Compiled supervisor + checkpointer. One instance can serve many conversation threads."""
 
     def __init__(self, checkpointer, deps: Deps | None = None, model: str | None = None):
-        self.graph = build_graph(deps or default_deps(model)).compile(checkpointer=checkpointer)
+        if deps is None:
+            from datapilot.agents.ops_triage import OpsTriage
+            deps = default_deps(model)
+            deps.triage = OpsTriage(checkpointer, model=model)  # same Postgres memory -> resumable from CLI
+        self.graph = build_graph(deps).compile(checkpointer=checkpointer)
 
     def ask(self, question: str, thread_id: str = "default") -> DataPilotState:
         config = {"configurable": {"thread_id": thread_id}}

@@ -142,3 +142,52 @@ def test_knowledge_gets_established_facts_from_earlier_turns():
     assert "Question being answered: Who owns the 18 Nov issue?" in context
     # the search uses the task + the user's full question, but NOT the long conversation facts
     assert knowledge.questions[-1] == "who owns it and severity\nUser's question: Who owns the 18 Nov issue?"
+
+
+def test_triage_step_returns_draft_and_never_files():
+    class FakeTriage:
+        def __init__(self):
+            self.started = []
+
+        def start(self, job, run_date):
+            self.started.append((job, run_date))
+            return "triage-x", {"cost_usd": 0.004, "guidance": {"sources": ["03-spark-out-of-memory.md"]}}
+
+        def pending(self, thread):
+            return {"ticket": {"title": "[P1] gold_fact_sales failed for 2026-12-13: OOM", "severity": "P1"}}
+
+        def state(self, thread):
+            return {}
+
+    step = {"agent": "triage", "task": "draft a ticket", "job_name": "gold_fact_sales", "date_from": "2026-12-13"}
+    pilot, llm, _ = make([{"standalone_question": "q", "steps": [step], "direct_answer": None}])
+    fake = FakeTriage()
+    pilot.graph = __import__("datapilot.agents.supervisor", fromlist=["build_graph"]).build_graph(
+        Deps(llm=llm, model="fake", triage=fake, context=lambda: "")).compile(
+        checkpointer=__import__("langgraph.checkpoint.memory", fromlist=["InMemorySaver"]).InMemorySaver())
+    state = pilot.ask("Raise a ticket for the 13 Dec gold failure", "t-triage")
+    assert fake.started == [("gold_fact_sales", "2026-12-13")]
+    assert "DRAFT" in state["final_answer"] and "--resume triage-x" in state["final_answer"]
+    assert state["cost_usd"] > 0.004
+
+
+def test_already_triaged_incident_is_reported_as_past_not_new():
+    class DoneTriage:
+        def state(self, thread):
+            return {"outcome": {"message": "Ticket DATAOPS-1001 filed (P1), approved by Bibhas Deb."}}
+
+        def start(self, job, run_date):
+            return "triage-x", self.state("triage-x")
+
+        def pending(self, thread):
+            return None
+
+    step = {"agent": "triage", "task": "ticket", "job_name": "gold_fact_sales", "date_from": "2026-12-13"}
+    llm = FakeLLM([{"standalone_question": "q", "steps": [step], "direct_answer": None}])
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from datapilot.agents.supervisor import build_graph
+    graph = build_graph(Deps(llm=llm, model="fake", triage=DoneTriage(), context=lambda: "")).compile(
+        checkpointer=InMemorySaver())
+    state = graph.invoke({"question": "Raise a ticket", "cost_usd": 0.0}, {"configurable": {"thread_id": "t"}})
+    assert state["final_answer"].startswith("This incident was already triaged earlier; nothing new was done now.")
